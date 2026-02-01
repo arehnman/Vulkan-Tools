@@ -541,6 +541,9 @@ struct demo {
 
     float spin_angle;
     float spin_increment;
+    uint64_t fps_last_report_time;
+    uint64_t fps_frame_count;
+    uint64_t fps_total_frames;
     bool pause;
 
     VkShaderModule vert_shader_module;
@@ -1363,6 +1366,27 @@ static void demo_draw(struct demo *demo) {
         demo_resize(demo);
     } else {
         assert(!err);
+    }
+
+    demo->fps_frame_count++;
+    demo->fps_total_frames++;
+
+    uint64_t fps_now = getTimeInNanoseconds();
+    if (fps_now != 0) {
+        if (demo->fps_last_report_time == 0) {
+            demo->fps_last_report_time = fps_now;
+        } else {
+            uint64_t elapsed = fps_now - demo->fps_last_report_time;
+            const uint64_t report_interval = 5ULL * (uint64_t)BILLION;
+            if (elapsed >= report_interval) {
+                double seconds = (double)elapsed / (double)BILLION;
+                double fps = seconds > 0.0 ? ((double)demo->fps_frame_count / seconds) : 0.0;
+                printf("%" PRIu64 " frames in %.1f s = %.2f FPS\n", demo->fps_frame_count, seconds, fps);
+                fflush(stdout);
+                demo->fps_last_report_time = fps_now;
+                demo->fps_frame_count = 0;
+            }
+        }
     }
 }
 
@@ -4898,6 +4922,9 @@ static void demo_init(struct demo *demo, int argc, char **argv) {
 
     demo->spin_angle = 4.0f;
     demo->spin_increment = 0.2f;
+    demo->fps_last_report_time = 0;
+    demo->fps_frame_count = 0;
+    demo->fps_total_frames = 0;
     demo->pause = false;
 
     mat4x4_perspective(demo->projection_matrix, (float)degreesToRadians(45.0f), 1.0f, 0.1f, 100.0f);
