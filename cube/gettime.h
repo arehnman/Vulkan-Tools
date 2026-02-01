@@ -42,14 +42,8 @@ uint64_t getTimeInNanoseconds(void) {
     QueryPerformanceCounter(&count);
     QueryPerformanceFrequency(&freq);
     assert(freq.LowPart != 0 || freq.HighPart != 0);
-
-    if (count.QuadPart < MAXLONGLONG / ns_in_s) {
-        assert(freq.QuadPart != 0);
-        return count.QuadPart * ns_in_s / freq.QuadPart;
-    } else {
-        assert(freq.QuadPart >= ns_in_s);
-        return count.QuadPart / (freq.QuadPart / ns_in_s);
-    }
+    assert(freq.QuadPart != 0);
+    return (uint64_t)((long double)count.QuadPart * (long double)ns_in_s / (long double)freq.QuadPart);
 
 #elif defined(__unix__) || defined(__linux) || defined(__linux__) || defined(__ANDROID__) || defined(__QNX__) || defined(__APPLE__)
     struct timespec currTime;
