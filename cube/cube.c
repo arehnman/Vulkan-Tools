@@ -49,9 +49,6 @@
 #endif
 
 #ifdef _WIN32
-#ifdef _MSC_VER
-#pragma comment(linker, "/subsystem:windows")
-#endif  // MSVC
 #define APP_NAME_STR_LEN 80
 #endif  // _WIN32
 
@@ -92,10 +89,15 @@
 
 #ifdef _WIN32
 bool in_callback = false;
-#define ERR_EXIT(err_msg, err_class)                                             \
-    do {                                                                         \
-        if (!demo->suppress_popups) MessageBox(NULL, err_msg, err_class, MB_OK); \
-        exit(1);                                                                 \
+#define ERR_EXIT(err_msg, err_class)                          \
+    do {                                                      \
+        if (err_class != NULL) {                              \
+            fprintf(stderr, "%s: %s\n", err_class, err_msg);  \
+        } else {                                              \
+            fprintf(stderr, "%s\n", err_msg);                 \
+        }                                                     \
+        fflush(stderr);                                      \
+        exit(1);                                              \
     } while (0)
 void DbgMsg(char *fmt, ...) {
     va_list va;
@@ -645,7 +647,8 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debug_messenger_callback(VkDebugUtilsMessageSever
 #ifdef _WIN32
 
     in_callback = true;
-    if (!demo->suppress_popups) MessageBox(NULL, message, "Alert", MB_OK);
+    fprintf(stderr, "%s\n", message);
+    fflush(stderr);
     in_callback = false;
 
 #elif defined(ANDROID)
@@ -2734,9 +2737,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             PostQuitMessage(validation_error);
             break;
         case WM_PAINT:
-            // The validation callback calls MessageBox which can generate paint
-            // events - don't make more Vulkan calls if we got here from the
-            // callback
+            // Avoid re-entrancy into Vulkan calls if we got here from the
+            // validation callback.
             if (!in_callback) {
                 demo_run(&demo);
             }
@@ -4879,7 +4881,8 @@ static void demo_init(struct demo *demo, int argc, char **argv) {
         snprintf(usage, length + 1, message, APP_SHORT_NAME, available_wsi_platforms, VK_PRESENT_MODE_IMMEDIATE_KHR,
                  VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_FIFO_RELAXED_KHR);
 #if defined(_WIN32)
-        if (!demo->suppress_popups) MessageBox(NULL, usage, "Usage Error", MB_OK);
+        fprintf(stderr, "%s", usage);
+        fflush(stderr);
 #else
         fprintf(stderr, "%s", usage);
         fflush(stderr);
@@ -4905,61 +4908,15 @@ static void demo_init(struct demo *demo, int argc, char **argv) {
 }
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
-// Include header required for parsing the command line options.
-#include <shellapi.h>
-
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR pCmdLine, int nCmdShow) {
+int main(int argc, char **argv) {
     MSG msg;    // message
     bool done;  // flag saying when app is complete
-    int argc;
-    char **argv;
 
     // Ensure wParam is initialized.
     msg.wParam = 0;
 
-    // Use the CommandLine functions to get the command line arguments.
-    // Unfortunately, Microsoft outputs
-    // this information as wide characters for Unicode, and we simply want the
-    // Ascii version to be compatible
-    // with the non-Windows side.  So, we have to convert the information to
-    // Ascii character strings.
-    LPWSTR *commandLineArgs = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (NULL == commandLineArgs) {
-        argc = 0;
-    }
-
-    if (argc > 0) {
-        argv = (char **)malloc(sizeof(char *) * argc);
-        if (argv == NULL) {
-            argc = 0;
-        } else {
-            for (int iii = 0; iii < argc; iii++) {
-                size_t wideCharLen = wcslen(commandLineArgs[iii]);
-                size_t numConverted = 0;
-
-                argv[iii] = (char *)malloc(sizeof(char) * (wideCharLen + 1));
-                if (argv[iii] != NULL) {
-                    wcstombs_s(&numConverted, argv[iii], wideCharLen + 1, commandLineArgs[iii], wideCharLen + 1);
-                }
-            }
-        }
-    } else {
-        argv = NULL;
-    }
-
     demo_init(&demo, argc, argv);
-
-    // Free up the items we had to allocate for the command line arguments.
-    if (argc > 0 && argv != NULL) {
-        for (int iii = 0; iii < argc; iii++) {
-            if (argv[iii] != NULL) {
-                free(argv[iii]);
-            }
-        }
-        free(argv);
-    }
-
-    demo.connection = hInstance;
+    demo.connection = GetModuleHandle(NULL);
     strncpy(demo.name, "Vulkan Cube", APP_NAME_STR_LEN);
     demo_create_window(&demo);
     demo_create_surface(&demo);

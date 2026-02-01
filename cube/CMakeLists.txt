@@ -271,7 +271,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|BSD|GNU")
         target_link_libraries(vkcube  rt)
     endif()
 elseif(WIN32)
-    add_executable(vkcube WIN32)
+    add_executable(vkcube)
     target_sources(vkcube PRIVATE
         cube.c
         ${PROJECT_SOURCE_DIR}/cube/cube.vert
