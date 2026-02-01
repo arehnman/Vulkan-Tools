@@ -541,6 +541,8 @@ struct demo {
 
     float spin_angle;
     float spin_increment;
+    float spin_rate;
+    uint64_t last_frame_time;
     uint64_t fps_last_report_time;
     uint64_t fps_frame_count;
     uint64_t fps_total_frames;
@@ -1029,13 +1031,25 @@ void demo_build_image_ownership_cmd(struct demo *demo, SubmissionResources *subm
 void demo_update_data_buffer(struct demo *demo, void *uniform_memory_ptr) {
     mat4x4 MVP, Model, VP;
     int matrixSize = sizeof(MVP);
+    uint64_t now = getTimeInNanoseconds();
+    float delta_seconds = 0.0f;
+
+    if (now != 0) {
+        if (demo->last_frame_time != 0) {
+            delta_seconds = (float)(now - demo->last_frame_time) / (float)BILLION;
+        }
+        demo->last_frame_time = now;
+    }
+
+    if (!demo->pause) {
+        demo->spin_angle += demo->spin_rate * delta_seconds;
+    }
 
     mat4x4_mul(VP, demo->projection_matrix, demo->view_matrix);
 
     // Rotate around the Y axis
-    mat4x4_dup(Model, demo->model_matrix);
+    mat4x4_identity(Model);
     mat4x4_rotate_Y(demo->model_matrix, Model, (float)degreesToRadians(demo->spin_angle));
-    mat4x4_orthonormalize(demo->model_matrix, demo->model_matrix);
     mat4x4_mul(MVP, VP, demo->model_matrix);
 
     memcpy(uniform_memory_ptr, (const void *)&MVP[0][0], matrixSize);
@@ -4922,6 +4936,8 @@ static void demo_init(struct demo *demo, int argc, char **argv) {
 
     demo->spin_angle = 4.0f;
     demo->spin_increment = 0.2f;
+    demo->spin_rate = 240.0f;
+    demo->last_frame_time = 0;
     demo->fps_last_report_time = 0;
     demo->fps_frame_count = 0;
     demo->fps_total_frames = 0;
@@ -4941,8 +4957,8 @@ int main(int argc, char **argv) {
 
     // Ensure wParam is initialized.
     msg.wParam = 0;
-
     demo_init(&demo, argc, argv);
+
     demo.connection = GetModuleHandle(NULL);
     strncpy(demo.name, "Vulkan Cube", APP_NAME_STR_LEN);
     demo_create_window(&demo);
