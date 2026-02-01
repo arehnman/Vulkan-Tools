@@ -25,6 +25,11 @@
  * Author: Bill Hollings <bill.hollings@brenwill.com>
  */
 
+ /* 
+ * Modified by: Ake Rehnman <ake.rehnman@gmail.com> on 2026-02-01
+ * Description: Converting WIN32 parts to a console app and log performance counters.
+ */
+
 #define _GNU_SOURCE
 #include <ctype.h>
 #include <stdio.h>
